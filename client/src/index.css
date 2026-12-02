@@ -1,0 +1,35 @@
+:root {
+  font-family: 'DM Sans', 'Segoe UI', sans-serif;
+  color: #20243a;
+  background: #f7f8fc;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --ink: #18324f;
+  --muted: #85899d;
+  --line: #eceef4;
+  --purple: #1769aa;
+  --purple-dark: #10558e;
+  --purple-soft: #eaf4fb;
+  --yellow: #f4c542;
+  --paper: #fff;
+  --green: #20a981;
+  --orange: #e89a38;
+  --red: #d75867;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input, select, textarea { font: inherit; }
+button, a, select { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+a { color: inherit; }
+
+::selection { color: #173451; background: var(--yellow); }
+
+.pay-course { display: grid; gap: 10px; margin-top: 12px; }
+.pay-course label { display: grid; gap: 6px; font-weight: 600; }
+.pay-course input { padding: 10px 12px; border: 1px solid #d5dde8; border-radius: 10px; font: inherit; }
+.pay-note { margin: 8px 0 0; color: #4a5b70; font-size: 0.92rem; }
+.pay-error { margin: 8px 0 0; color: #b4233c; font-size: 0.92rem; }
+.course-payment-toggle { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 0.9rem; }

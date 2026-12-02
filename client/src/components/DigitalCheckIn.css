@@ -1,0 +1,515 @@
+/* Digital Check-In System Styles */
+
+.digital-checkin-system {
+  max-width: 1000px;
+  margin: 2rem auto;
+  padding: 2rem;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.checkin-header {
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.checkin-header h2 {
+  font-size: 1.8rem;
+  color: #1a1a1a;
+  margin: 0 0 0.5rem 0;
+}
+
+.checkin-header p {
+  color: #666;
+  font-size: 1rem;
+  margin: 0;
+}
+
+/* Status Messages */
+
+.status-message {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+  border-radius: 8px;
+  border-left: 4px solid;
+}
+
+.status-message.success {
+  background: #e8f5e9;
+  border-color: #4caf50;
+  color: #2e7d32;
+}
+
+.status-message.error {
+  background: #ffebee;
+  border-color: #f44336;
+  color: #c62828;
+}
+
+.status-message svg {
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+}
+
+.status-message strong {
+  display: block;
+  font-size: 1.1rem;
+  margin-bottom: 0.25rem;
+}
+
+.status-message p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+/* Check-In Methods */
+
+.checkin-methods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+
+.checkin-method {
+  display: flex;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  background: #f9f9f9;
+  transition: all 0.3s ease;
+}
+
+.checkin-method:hover {
+  border-color: #1976d2;
+  background: white;
+  box-shadow: 0 4px 12px rgba(25, 118, 210, 0.15);
+}
+
+.method-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  color: white;
+  flex-shrink: 0;
+  font-size: 1.5rem;
+}
+
+.method-icon.location {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.method-icon.qr {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.method-icon.remote {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+
+.method-content {
+  flex: 1;
+}
+
+.method-content h3 {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.1rem;
+  color: #1a1a1a;
+}
+
+.method-desc {
+  margin: 0 0 1rem 0;
+  color: #666;
+  font-size: 0.95rem;
+}
+
+.location-info {
+  background: white;
+  padding: 1rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+  border-left: 3px solid #667eea;
+}
+
+.location-stat {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.location-stat:last-child {
+  margin-bottom: 0;
+}
+
+.location-stat .label {
+  color: #666;
+  font-weight: 500;
+}
+
+.location-stat .value {
+  color: #1a1a1a;
+  font-family: monospace;
+  font-size: 0.85rem;
+}
+
+.location-stat .value.ok {
+  color: #2e7d32;
+  font-weight: 600;
+}
+
+.location-stat .value.alert {
+  color: #d32f2f;
+  font-weight: 600;
+}
+
+.qr-display {
+  background: white;
+  padding: 1rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+  text-align: center;
+  border: 2px dashed #f5576c;
+}
+
+.qr-image {
+  max-width: 150px;
+  height: auto;
+  margin-bottom: 0.5rem;
+}
+
+.qr-note {
+  color: #666;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.remote-info {
+  background: white;
+  padding: 1rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+  border-left: 3px solid #4facfe;
+}
+
+.remote-info p {
+  margin: 0.5rem 0;
+  font-size: 0.95rem;
+  color: #666;
+  line-height: 1.4;
+}
+
+/* Check-In Buttons */
+
+.btn-checkin {
+  width: 100%;
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.btn-checkin:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.btn-checkin:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-checkin.loading {
+  position: relative;
+  color: transparent;
+}
+
+.btn-checkin.loading::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  top: 50%;
+  left: 50%;
+  margin-left: -8px;
+  margin-top: -8px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  border-top-color: transparent;
+  animation: spinner 0.6s linear infinite;
+}
+
+.btn-checkin.qr {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.btn-checkin.remote {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+
+@keyframes spinner {
+  to { transform: rotate(360deg); }
+}
+
+/* Attendance Statistics */
+
+.attendance-stats {
+  margin: 2rem 0;
+  padding: 1.5rem;
+  background: #f5f5f5;
+  border-radius: 8px;
+}
+
+.attendance-stats h3 {
+  margin-top: 0;
+  color: #1a1a1a;
+  font-size: 1.1rem;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+}
+
+.stat-card {
+  background: white;
+  padding: 1rem;
+  border-radius: 6px;
+  text-align: center;
+  border: 1px solid #e0e0e0;
+}
+
+.stat-label {
+  display: block;
+  color: #666;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+
+.stat-value {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #1976d2;
+}
+
+/* Note Box */
+
+.note-box {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1rem;
+  background: #fff3e0;
+  border: 1px solid #ffe0b2;
+  border-radius: 6px;
+  color: #e65100;
+  font-size: 0.95rem;
+}
+
+.note-box svg {
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+}
+
+.note-box p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Tutor Check-In Monitor */
+
+.tutor-checkin-monitor {
+  background: white;
+  border-radius: 8px;
+  padding: 2rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.monitor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+  gap: 1rem;
+}
+
+.monitor-header h2 {
+  margin: 0;
+  color: #1a1a1a;
+}
+
+.auto-refresh {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  color: #666;
+  cursor: pointer;
+}
+
+.auto-refresh input {
+  cursor: pointer;
+}
+
+.attendance-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.summary-card {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 1.5rem;
+  border-radius: 8px;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.summary-card.remote {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+
+.summary-card.late {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.summary-label {
+  display: block;
+  font-size: 0.9rem;
+  opacity: 0.9;
+  margin-bottom: 0.5rem;
+}
+
+.summary-number {
+  display: block;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+/* Attendance Monitor Table */
+
+.attendance-monitor-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+
+.attendance-monitor-table thead {
+  background: #f5f5f5;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.attendance-monitor-table th {
+  padding: 1rem;
+  text-align: left;
+  font-weight: 600;
+  color: #1a1a1a;
+  font-size: 0.95rem;
+}
+
+.attendance-monitor-table td {
+  padding: 1rem;
+  border-bottom: 1px solid #e0e0e0;
+  color: #666;
+}
+
+.attendance-monitor-table tr:hover {
+  background: #f9f9f9;
+}
+
+.method-badge {
+  display: inline-block;
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  background: #e3f2fd;
+  color: #1976d2;
+}
+
+.method-badge.location {
+  background: #f3e5f5;
+  color: #7b1fa2;
+}
+
+.method-badge.qr {
+  background: #fce4ec;
+  color: #c2185b;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.status-badge.present {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.status-badge.late {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.status-badge.absent {
+  background: #ffebee;
+  color: #c62828;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+  .digital-checkin-system {
+    padding: 1rem;
+  }
+
+  .checkin-methods {
+    grid-template-columns: 1fr;
+  }
+
+  .checkin-method {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .location-stat {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .monitor-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .attendance-monitor-table {
+    font-size: 0.85rem;
+  }
+
+  .attendance-monitor-table td,
+  .attendance-monitor-table th {
+    padding: 0.75rem 0.5rem;
+  }
+}

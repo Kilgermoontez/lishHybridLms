@@ -1,0 +1,380 @@
+.live-classroom {
+  display: grid;
+  gap: 1rem;
+}
+
+.live-classroom-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 20px;
+  align-items: start;
+}
+
+.live-stage {
+  min-width: 0;
+  overflow: hidden;
+  padding: 18px;
+}
+
+.live-stage-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 14px;
+  color: #637386;
+  font-size: 11px;
+}
+
+.live-stage-status > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #aeb8c4;
+}
+
+.live-status-dot.active {
+  background: #e04d5f;
+  box-shadow: 0 0 0 4px #e04d5f1c;
+}
+
+.live-stage-actions {
+  justify-content: center;
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px solid #e9eef3;
+}
+
+.live-sidebar {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.live-sidebar h3 {
+  margin: 0 0 12px;
+  color: #243b52;
+  font-size: 15px;
+}
+
+.live-info-card {
+  padding: 18px;
+}
+
+.live-attendance-below-video {
+  margin-top: 18px;
+  padding-top: 17px;
+  border-top: 1px solid #e6edf3;
+}
+
+.live-attendance-list {
+  display: grid;
+  gap: 8px;
+}
+
+.live-attendance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #e5edf3;
+  border-radius: 8px;
+}
+
+.live-attendance-row > div {
+  display: grid;
+  gap: 3px;
+}
+
+.live-attendance-row strong {
+  color: #30475e;
+  font-size: 11px;
+}
+
+.live-attendance-row span {
+  color: #718196;
+  font-size: 9px;
+}
+
+.live-schedule-card .form-stack {
+  gap: 12px;
+}
+
+.live-schedule-card .form-grid {
+  grid-template-columns: 1fr;
+}
+
+.live-schedule-card ul {
+  max-height: 180px;
+  overflow-y: auto;
+  padding-left: 18px;
+}
+
+.live-schedule-list {
+  display: grid;
+  gap: 10px;
+  padding: 0 !important;
+  list-style: none;
+}
+
+.live-schedule-list li {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid #e3eaf1;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.live-schedule-list li > div {
+  display: grid;
+  gap: 3px;
+}
+
+.live-schedule-list li > div span {
+  color: #718196;
+  font-size: 10px;
+}
+
+.live-schedule-list li.live-schedule-ready {
+  border-color: #8bd5b8;
+  background: #f0fbf7;
+}
+
+.schedule-timer {
+  color: #1769aa;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.schedule-ended {
+  color: #8a94a3;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.live-info-card > p,
+.live-info-card li {
+  color: #68798b;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.live-viewers-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.live-viewers-heading > span {
+  display: grid;
+  min-width: 27px;
+  height: 27px;
+  place-items: center;
+  border-radius: 50%;
+  color: #1769aa;
+  background: #eaf4fb;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.live-viewers-card ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.live-viewers-card li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px;
+  border: 1px solid #e6edf3;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.live-viewers-card li > div {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-viewers-card li strong {
+  overflow: hidden;
+  color: #34495d;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-viewer-avatar {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border-radius: 50%;
+  color: #1769aa;
+  background: #e1f0fa;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.live-video {
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 16 / 9;
+  background: #17283b;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.live-video-panel {
+  min-width: 0;
+}
+
+.live-video-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.live-video-label p {
+  margin: 0 0 8px;
+  color: #627285;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.live-fullscreen-button {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 7px;
+  border: 1px solid #d9e3ec;
+  border-radius: 7px;
+  color: #1769aa;
+  background: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.live-video-panel:fullscreen {
+  display: grid;
+  padding: 16px;
+  grid-template-rows: auto 1fr;
+  color: #fff;
+  background: #07121f;
+}
+
+.live-video-panel:fullscreen .live-video {
+  width: 100%;
+  max-width: none;
+  height: calc(100vh - 80px);
+  aspect-ratio: auto;
+}
+
+.live-video-panel:fullscreen .live-video-label p {
+  color: #d8e7f2;
+}
+
+.live-video-panel-expanded:not(:fullscreen) {
+  position: fixed;
+  z-index: 1000;
+  inset: 15px;
+  overflow: auto;
+  padding: 14px;
+  border-radius: 12px;
+  background: #07121f;
+  box-shadow: 0 20px 60px #0008;
+}
+
+.live-video-panel-expanded:not(:fullscreen) .live-video {
+  height: calc(100vh - 85px);
+  max-width: none;
+  aspect-ratio: auto;
+}
+
+.live-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.live-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
+}
+
+.live-invitation {
+  padding: 1rem;
+  border: 1px solid #90b8d7;
+  border-radius: 12px;
+}
+
+.live-video-empty {
+  display: grid;
+  place-items: center;
+  min-height: 380px;
+  color: #95a8b9;
+  font-size: 12px;
+}
+
+.live-sidebar .live-countdown {
+  margin: 0;
+}
+
+.live-countdown {
+  padding: 1.15rem;
+  border: 1px solid #b9d9ee;
+  border-radius: 12px;
+  color: #315b78;
+  background: #f2f9fd;
+}
+
+.live-countdown strong {
+  color: #173451;
+  font-size: 1rem;
+}
+
+.live-countdown p {
+  margin: .5rem 0;
+  font-size: 1rem;
+}
+
+.live-countdown b {
+  color: #1769aa;
+  font-size: 1.35rem;
+  letter-spacing: .08em;
+}
+
+.live-countdown span {
+  color: #6f8193;
+  font-size: .75rem;
+}
+
+@media (max-width: 950px) {
+  .live-classroom-shell { grid-template-columns: 1fr; }
+  .live-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 650px) {
+  .live-sidebar { grid-template-columns: 1fr; }
+  .live-stage { padding: 12px; }
+  .live-stage-status { align-items: flex-start; flex-direction: column; }
+  .live-video-empty { min-height: 250px; }
+}
