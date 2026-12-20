@@ -35,7 +35,25 @@ async function initializeDatabase() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS must_reset_password BOOLEAN NOT NULL DEFAULT false;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT '';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN NOT NULL DEFAULT false;
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_permissions JSONB NOT NULL DEFAULT '["overview","courses","applications","payments","users","logs","settings","homepage"]'::jsonb;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_permissions JSONB NOT NULL DEFAULT '["overview","courses","applications","payments","users","logs","settings","homepage","support"]'::jsonb;
+    DO $$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'users'::regclass
+          AND conname = 'users_role_check'
+          AND pg_get_constraintdef(oid) NOT LIKE '%support%'
+      ) THEN
+        ALTER TABLE users DROP CONSTRAINT users_role_check;
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'users'::regclass AND conname = 'users_role_check'
+      ) THEN
+        ALTER TABLE users ADD CONSTRAINT users_role_check
+          CHECK (role IN ('admin', 'support', 'tutor', 'student', 'accountant'));
+      END IF;
+    END $$;
     UPDATE users SET is_super_admin = (LOWER(email) = 'masakarobert69@gmail.com');
     ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image BYTEA;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_type TEXT;
@@ -49,6 +67,7 @@ async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     ALTER TABLE login_otps ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'login';
+    ALTER TABLE login_otps ADD COLUMN IF NOT EXISTS intent_hash TEXT;
     CREATE TABLE IF NOT EXISTS courses (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       tutor_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -81,6 +100,57 @@ async function initializeDatabase() {
     ALTER TABLE courses ADD COLUMN IF NOT EXISTS publicly_listed BOOLEAN NOT NULL DEFAULT false;
     ALTER TABLE courses ADD COLUMN IF NOT EXISTS delivery_mode TEXT NOT NULL DEFAULT 'online';
     ALTER TABLE courses ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT '';
+    CREATE TABLE IF NOT EXISTS departments (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      name TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS departments_name_lower_unique ON departments (LOWER(name));
+    INSERT INTO departments (name)
+      SELECT DISTINCT ON (LOWER(TRIM(department))) TRIM(department)
+      FROM (SELECT department FROM users UNION ALL SELECT department FROM courses) existing
+      WHERE TRIM(department) <> '' AND LENGTH(TRIM(department)) <= 120
+      ORDER BY LOWER(TRIM(department)), TRIM(department)
+      ON CONFLICT DO NOTHING;
+    CREATE TABLE IF NOT EXISTS support_conversations (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'ai' CHECK (status IN ('ai', 'human', 'closed')),
+      assigned_to UUID REFERENCES users(id) ON DELETE SET NULL,
+      escalated_at TIMESTAMPTZ,
+      expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '7 days'),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS support_messages (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      conversation_id UUID NOT NULL REFERENCES support_conversations(id) ON DELETE CASCADE,
+      sender_type TEXT NOT NULL CHECK (sender_type IN ('user', 'assistant', 'agent', 'system')),
+      sender_id UUID REFERENCES users(id) ON DELETE SET NULL,
+      content TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS support_conversations_user_updated_idx
+      ON support_conversations(user_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS support_conversations_status_updated_idx
+      ON support_conversations(status, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS support_messages_conversation_created_idx
+      ON support_messages(conversation_id, created_at);
+    CREATE TABLE IF NOT EXISTS job_queue (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      job_type TEXT NOT NULL,
+      payload JSONB NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+      attempts SMALLINT NOT NULL DEFAULT 0,
+      available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      locked_at TIMESTAMPTZ,
+      completed_at TIMESTAMPTZ,
+      last_error TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS job_queue_pending_idx
+      ON job_queue(status, available_at, created_at);
     ALTER TABLE courses ADD COLUMN IF NOT EXISTS schedule JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE courses ADD COLUMN IF NOT EXISTS modules JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE courses ADD COLUMN IF NOT EXISTS image_url TEXT;
@@ -473,6 +543,17 @@ async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS payments_status_created_idx ON payments(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS payments_checkout_request_idx ON payments(checkout_request_id);
     CREATE INDEX IF NOT EXISTS system_logs_created_idx ON system_logs(created_at DESC);
+    CREATE INDEX IF NOT EXISTS system_logs_user_created_idx
+      ON system_logs ((metadata->>'userId'), created_at DESC);
+    CREATE INDEX IF NOT EXISTS courses_public_listing_idx
+      ON courses(created_at DESC)
+      WHERE status = 'published' AND publicly_listed = true AND review_status = 'approved';
+    CREATE INDEX IF NOT EXISTS course_reviews_approved_created_idx
+      ON course_reviews(created_at DESC) WHERE status = 'approved';
+    CREATE INDEX IF NOT EXISTS enrollments_course_student_status_idx
+      ON enrollments(course_id, student_id, status);
+    CREATE INDEX IF NOT EXISTS users_role_active_idx
+      ON users(role, is_active);
   `);
 }
 

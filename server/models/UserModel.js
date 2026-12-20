@@ -33,11 +33,13 @@ async function updateProfile(id, fullName, image, imageType) {
   return findProfileById(id);
 }
 
-async function create({ fullName, email, passwordHash, role = 'student', department = '' }) {
-  const result = await query(
-    `INSERT INTO users (full_name, email, password_hash, role, department)
-     VALUES ($1, $2, $3, $4, $5) RETURNING ${publicFields}`,
-    [fullName.trim(), email.toLowerCase(), passwordHash, role, department.trim()]
+async function create({ fullName, email, passwordHash, role = 'student', department = '', mustResetPassword = false }, execute = query) {
+  const permissions = role === 'support' ? ['support'] : null;
+  const result = await execute(
+    `INSERT INTO users (full_name, email, password_hash, role, department, must_reset_password, admin_permissions)
+     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7::jsonb, '["overview","courses","applications","payments","payroll","users","logs","settings","homepage","support"]'::jsonb))
+     RETURNING ${publicFields}`,
+    [fullName.trim(), email.toLowerCase(), passwordHash, role, department.trim(), mustResetPassword, permissions ? JSON.stringify(permissions) : null]
   );
   return result.rows[0];
 }
@@ -57,7 +59,7 @@ async function changeRole(id, role) {
 
 async function updateAdminPermissions(id, permissions) {
   const result = await query(
-    `UPDATE users SET admin_permissions = $2::jsonb WHERE id = $1 AND role = 'admin'
+    `UPDATE users SET admin_permissions = $2::jsonb WHERE id = $1 AND role IN ('admin', 'support')
      RETURNING ${publicFields}`,
     [id, JSON.stringify(permissions)]
   );

@@ -4,6 +4,11 @@ const jwt = require('jsonwebtoken');
 const { query } = require('../config/db');
 const UserModel = require('../models/UserModel');
 const CourseModel = require('../models/CourseModel');
+const SupportChatModel = require('../models/SupportChatModel');
+const mailer = require('../config/mailer');
+const logger = require('../config/logger');
+const supportEvents = require('../services/supportEvents');
+const jobQueue = require('../services/jobQueue');
 
 const navigationGuide = {
   student: [
@@ -38,18 +43,23 @@ const navigationGuide = {
     { label: 'People', path: '/admin/users', permission: 'users', purpose: 'Create and manage users. Super admins promote admins through email OTP and assign sidebar permissions.' },
     { label: 'System logs', path: '/admin/logs', permission: 'logs', purpose: 'Review recorded system and security-related activity.' },
     { label: 'Platform settings', path: '/admin/settings', permission: 'settings', purpose: 'Manage semester/campus settings and view M-Pesa configuration readiness.' },
+    { label: 'Support inbox', path: '/admin/support', permission: 'support', purpose: 'Review saved AI conversations, respond as a human support agent, and close resolved requests.' },
+    { label: 'My profile', path: '/profile', purpose: 'Update personal profile and password.' },
+  ],
+  support: [
+    { label: 'Support inbox', path: '/admin/support', permission: 'support', purpose: 'Review saved AI conversations, respond as a human support agent, and close resolved requests.' },
     { label: 'My profile', path: '/profile', purpose: 'Update personal profile and password.' },
   ],
 };
 
 function guideFor(user) {
-  const guide = navigationGuide[user?.role] || [];
-  if (user?.role !== 'admin') return guide;
+  const guide = navigationGuide[user?.role === 'support' ? 'admin' : user?.role] || [];
+  if (!['admin', 'support'].includes(user?.role)) return guide;
   return user.is_super_admin ? guide : guide.filter(item => !item.permission || (user.admin_permissions || []).includes(item.permission));
 }
 
 const router = express.Router();
-router.use(rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: 'draft-8', legacyHeaders: false }));
+router.use(rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false }));
 
 async function optionalUser(req) {
   const authorization = req.get('authorization') || '';
@@ -58,7 +68,18 @@ async function optionalUser(req) {
   try {
     const claims = jwt.verify(token, process.env.JWT_SECRET);
     if (claims.resetAuth) return null;
-    return await UserModel.findById(claims.sub);
+    const user = await UserModel.findById(claims.sub);
+    if (user) {
+      req.user = {
+        id: user.id,
+        role: user.role,
+        email: user.email,
+        fullName: user.full_name,
+        is_super_admin: user.is_super_admin,
+        admin_permissions: user.admin_permissions,
+      };
+    }
+    return user;
   } catch { return null; }
 }
 
@@ -137,7 +158,7 @@ async function contextFor(user) {
       (SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='paid') AS collected
   `);
   return {
-    audience: user.is_super_admin ? 'super administrator' : 'administrator',
+    audience: user.is_super_admin ? 'super administrator' : user.role === 'support' ? 'customer support agent' : 'administrator',
     name: user.full_name,
     permissions: user.is_super_admin ? ['all'] : user.admin_permissions,
     navigation: guideFor(user),
@@ -145,14 +166,147 @@ async function contextFor(user) {
   };
 }
 
-router.post('/chat', async (req, res) => {
-  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
-  if (message.length < 2 || message.length > 2000) return res.status(400).json({ error: 'Enter a question between 2 and 2,000 characters.' });
-  if (!process.env.OPENROUTER_API_KEY || !process.env.OPENROUTER_MODEL) {
-    return res.status(503).json({ error: 'The AI assistant is not configured yet.' });
+function requestsHuman(message) {
+  return /\b(human|real person|live agent|customer support|support agent|speak (to|with) (a |an )?(person|agent|someone)|talk to (a |an )?(person|agent|human|someone))\b/i.test(message);
+}
+
+async function notifyAdmins(conversation, user) {
+  const recipients = await query(
+    `SELECT email FROM users
+     WHERE is_active = true AND role = 'admin' AND email <> ''`
+  );
+  if (!mailer.isConfigured() || !recipients.rowCount) return;
+  try {
+    await jobQueue.enqueue('email', {
+      template: 'support_escalation',
+      conversation,
+      user,
+      recipients: recipients.rows.map(item => item.email),
+    });
+  } catch (error) {
+    logger.error('support_email_queue_failed', { conversationId: conversation.id, error: error.message });
   }
+}
+
+async function requireOptionalUser(req, res) {
   const user = await optionalUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'Sign in to save support conversations and contact a human agent.' });
+    return null;
+  }
+  return user;
+}
+
+router.get('/events', async (req, res) => {
+  const user = await optionalUser(req);
+  if (!user) return res.status(401).json({ error: 'Authentication required for live support updates.' });
+  const conversation = await SupportChatModel.latestForUser(user.id);
+  if (!conversation || conversation.status === 'closed') {
+    return res.status(409).json({ error: 'Start a conversation before requesting live updates.' });
+  }
+
+  res.status(200);
+  res.set({
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  res.flushHeaders();
+  let closed = false;
+  const send = (event, data) => {
+    if (!closed) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  const snapshot = async () => {
+    const current = await SupportChatModel.findForUser(conversation.id, user.id);
+    if (!current) {
+      send('closed', {});
+      res.end();
+      return;
+    }
+    send('conversation', {
+      conversation: { id: current.id, status: current.status, expires_at: current.expires_at },
+      messages: await SupportChatModel.messages(current.id),
+    });
+  };
+
+  const unsubscribe = supportEvents.subscribe(conversation.id, () => {
+    snapshot().catch(error => {
+      logger.error('support_event_snapshot_failed', { conversationId: conversation.id, error: error.message });
+    });
+  });
+  await snapshot();
+  const heartbeat = setInterval(() => {
+    if (!closed) res.write(': keepalive\n\n');
+  }, 15000);
+  req.on('close', () => {
+    closed = true;
+    clearInterval(heartbeat);
+    unsubscribe();
+  });
+});
+
+router.get('/conversation', async (req, res) => {
+  const user = await requireOptionalUser(req, res);
+  if (!user) return;
+  await SupportChatModel.cleanupExpired();
+  const conversation = await SupportChatModel.latestForUser(user.id);
+  if (!conversation || conversation.status === 'closed') {
+    return res.json({
+      conversation: { id: null, status: 'ai', expires_at: null },
+      messages: [],
+    });
+  }
+  return res.json({
+    conversation: {
+      id: conversation.id,
+      status: conversation.status,
+      expires_at: conversation.expires_at,
+    },
+    messages: await SupportChatModel.messages(conversation.id),
+  });
+});
+
+router.post('/escalate', async (req, res) => {
+  const user = await requireOptionalUser(req, res);
+  if (!user) return;
+  const conversation = await SupportChatModel.getOrCreateForUser(user.id);
+  const text = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+  if (text) await SupportChatModel.addMessage(conversation.id, 'user', text, user.id);
+  const escalated = await SupportChatModel.escalate(conversation.id);
+  await SupportChatModel.addMessage(
+    conversation.id,
+    'system',
+    'A human support agent has been notified. They can review this conversation and reply here.'
+  );
+  await notifyAdmins(escalated, user);
+  return res.json({
+    conversationId: escalated.id,
+    status: escalated.status,
+    answer: 'A customer support agent has been notified. Please keep this conversation open; their reply will appear here.',
+  });
+});
+
+async function generateAiAnswer(user, conversation, message) {
+  if (!process.env.OPENROUTER_API_KEY || !process.env.OPENROUTER_MODEL) {
+    const error = new Error('The AI assistant is not configured yet.');
+    error.status = 503;
+    throw error;
+  }
   const context = await contextFor(user);
+  const history = conversation
+    ? (await SupportChatModel.messages(conversation.id))
+      .filter(item => ['user', 'assistant'].includes(item.sender_type))
+      .slice(-18)
+      .map(item => ({
+        role: item.sender_type === 'assistant' ? 'assistant' : 'user',
+        content: item.content,
+      }))
+    : [{ role: 'user', content: message }];
+  if (!history.length || history[history.length - 1]?.content !== message) {
+    history.push({ role: 'user', content: message });
+  }
   const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -167,15 +321,83 @@ router.post('/chat', async (req, res) => {
       max_tokens: 700,
       messages: [
         { role: 'system', content: `You are the concise, helpful Lish Learning Hub assistant. When asked how to do something in the portal, give clear step-by-step directions using the exact navigation labels and paths in context.navigation. Explain what each page contains and which visible controls to use. Do not invent links or permissions. Use Kenyan Shillings (KES) and never describe LMS amounts as dollars unless the source explicitly says another currency. If a value is a salary, say "agreed salary"; if it is a monthly payroll amount, distinguish planned from paid amounts. Answer only from the supplied LMS context and its records. If the exact answer is absent, clearly say so and suggest the exact portal section to check. Never reveal secrets, passwords, payment tokens, private identity documents, or another user's private records. For payroll questions, name the staff member, role/title, employment type, amount in KES, month, contract end date, status, and pay day when supplied. Context: ${JSON.stringify(context)}` },
-        { role: 'user', content: message },
+        ...history,
       ],
     }),
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.choices?.[0]?.message?.content) {
-    return res.status(502).json({ error: 'The assistant could not answer right now. Please try again shortly.' });
+    const error = new Error('The assistant could not answer right now. Please try again shortly.');
+    error.status = 502;
+    throw error;
   }
-  return res.json({ answer: payload.choices[0].message.content });
+  const answer = payload.choices[0].message.content;
+  if (conversation) await SupportChatModel.addMessage(conversation.id, 'assistant', answer);
+  return answer;
+}
+
+jobQueue.register('ai_chat', async job => {
+  const { userId, conversationId, message } = job.payload;
+  const user = await UserModel.findById(userId);
+  const conversation = await SupportChatModel.findForUser(conversationId, userId);
+  if (!user || !conversation || conversation.status !== 'ai') return;
+  try {
+    await generateAiAnswer(user, conversation, message);
+  } catch (error) {
+    if (job.attempts >= 4) {
+      await SupportChatModel.addMessage(
+        conversation.id,
+        'system',
+        `The AI assistant could not answer after several attempts: ${error.message}`
+      );
+    }
+    throw error;
+  }
+});
+
+router.post('/chat', async (req, res, next) => {
+  try {
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (message.length < 2 || message.length > 2000) return res.status(400).json({ error: 'Enter a question between 2 and 2,000 characters.' });
+    const user = await optionalUser(req);
+    let conversation = null;
+    if (user) {
+      conversation = await SupportChatModel.getOrCreateForUser(user.id);
+      await SupportChatModel.addMessage(conversation.id, 'user', message, user.id);
+      if (requestsHuman(message) || conversation.status === 'human') {
+        const escalated = await SupportChatModel.escalate(conversation.id);
+        if (conversation.status !== 'human') {
+          await SupportChatModel.addMessage(
+            conversation.id,
+            'system',
+            'A human support agent has been notified and can reply in this conversation.'
+          );
+          await notifyAdmins(escalated, user);
+        }
+        return res.json({
+          answer: conversation.status === 'human'
+            ? 'Your message has been sent to the support team. Their reply will appear here.'
+            : 'A customer support agent has been notified. Their reply will appear here.',
+          conversationId: escalated.id,
+          status: 'human',
+        });
+      }
+      if (!process.env.OPENROUTER_API_KEY || !process.env.OPENROUTER_MODEL) {
+        return res.status(503).json({ error: 'The AI assistant is not configured yet.' });
+      }
+      await jobQueue.enqueue('ai_chat', { userId: user.id, conversationId: conversation.id, message });
+      return res.status(202).json({
+        queued: true,
+        conversationId: conversation.id,
+        status: conversation.status,
+      });
+    }
+    const answer = await generateAiAnswer(null, null, message);
+    return res.json({ answer, conversationId: null, status: 'ai' });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 module.exports = router;
+module.exports.requestsHuman = requestsHuman;

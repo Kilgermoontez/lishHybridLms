@@ -1,5 +1,6 @@
 const { query } = require('../config/db');
 const PlatformSettingsModel = require('../models/PlatformSettingsModel');
+const cache = require('../services/memoryCache');
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const defaults = {
@@ -119,16 +120,20 @@ function cleanLink(value, fallback) {
 }
 
 async function getPublicHomepage(_req, res) {
-  const [stored, reviews] = await Promise.all([
-    PlatformSettingsModel.getHomepage(),
-    query(`SELECT r.id, r.rating, r.review_text, r.created_at, u.full_name, c.title AS course_title,
+  const payload = await cache.get('public:homepage', 60_000, async () => {
+    const [stored, reviews] = await Promise.all([
+      PlatformSettingsModel.getHomepage(),
+      query(`SELECT r.id, r.rating, r.review_text, r.created_at, u.full_name, c.title AS course_title,
       CASE WHEN u.profile_image IS NOT NULL
         THEN 'data:' || u.profile_image_type || ';base64,' || replace(encode(u.profile_image, 'base64'), E'\\n', '')
         ELSE NULL END AS profile_image_url
       FROM course_reviews r JOIN users u ON u.id = r.student_id JOIN courses c ON c.id = r.course_id
       WHERE r.status = 'approved' ORDER BY r.created_at DESC LIMIT 12`),
-  ]);
-  return res.json({ content: normalizeHome(stored.setting_value), reviews: reviews.rows });
+    ]);
+    return { content: normalizeHome(stored.setting_value), reviews: reviews.rows };
+  });
+  res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+  return res.json(payload);
 }
 
 async function getAdminHomepage(_req, res) {
@@ -159,6 +164,7 @@ async function updateAdminHomepage(req, res) {
   if (logoImage) submitted.logoUrl = `/uploads/${logoImage.filename}`;
   const content = normalizeHome(submitted);
   const record = await PlatformSettingsModel.saveHomepage(content, req.user.id);
+  cache.clear('public:homepage');
   return res.json({ content: record.setting_value });
 }
 
@@ -179,6 +185,7 @@ async function moderateReview(req, res) {
     [req.params.reviewId, status]
   );
   if (!result.rowCount) return res.status(404).json({ error: 'Review not found.' });
+  cache.clear('public:homepage');
   return res.json({ review: result.rows[0] });
 }
 
@@ -206,6 +213,7 @@ async function submitReview(req, res) {
     [req.body.courseId, req.user.id, rating, reviewText]
   );
   if (!result.rowCount) return res.status(403).json({ error: 'You can only review a course you are enrolled in.' });
+  if (result.rows[0].status === 'approved') cache.clear('public:homepage');
   return res.status(201).json({ review: result.rows[0] });
 }
 

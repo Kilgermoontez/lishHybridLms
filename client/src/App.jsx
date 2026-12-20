@@ -16,6 +16,7 @@ import AdminCourses from './pages/admin/AdminCourses';
 import Applications from './pages/admin/Applications';
 import AdminSettings from './pages/admin/AdminSettings';
 import AdminHomepage from './pages/admin/AdminHomepage';
+import SupportInbox from './pages/admin/SupportInbox';
 import TutorDashboard from './pages/tutor/TutorDashboard';
 import StudentTracker from './pages/tutor/StudentTracker';
 import StudentDashboard from './pages/student/StudentDashboard';
@@ -41,6 +42,7 @@ const navigation = {
     { to: '/admin/payments', label: 'Payments', icon: 'payments' },
     { to: '/admin/payroll', label: 'Payroll & spending', icon: 'people' },
     { to: '/admin/users', label: 'People', icon: 'people' },
+    { to: '/admin/support', label: 'Support inbox', icon: 'people' },
     { to: '/admin/logs', label: 'System logs', icon: 'logs' },
     { to: '/admin/settings', label: 'Platform settings', icon: 'settings' },
   ],
@@ -70,8 +72,9 @@ function DashboardLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const location = useLocation();
-  const roleNav = (navigation[user.role] || []).filter(item => {
-    if (user.role !== 'admin' || user.is_super_admin) return true;
+  const roleNav = (navigation[user.role === 'support' ? 'admin' : user.role] || []).filter(item => {
+    if (user.role !== 'admin' && user.role !== 'support') return true;
+    if (user.is_super_admin) return true;
     const permission = item.to.replace('/admin/', '').replace('/admin', 'overview');
     return (user.admin_permissions || []).includes(permission);
   });
@@ -96,7 +99,7 @@ function DashboardLayout() {
       {menuOpen && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
       <aside className={`sidebar${menuOpen ? ' sidebar-open' : ''}`} id="dashboard-navigation">
         <button type="button" className="mobile-nav-close" aria-label="Close navigation" onClick={() => setMenuOpen(false)}>×</button>
-        <Link className="sidebar-brand" to={`/${user.role}`} onClick={() => setMenuOpen(false)}>
+        <Link className="sidebar-brand" to={user.role === 'support' ? '/admin/support' : `/${user.role}`} onClick={() => setMenuOpen(false)}>
           <BrandMark small />
           <span><strong>Lish</strong><small>LEARNING HUB</small></span>
         </Link>
@@ -162,7 +165,7 @@ function AppRoutes() {
       <Route element={<RoleRoute />}>
         <Route element={<DashboardLayout />}>
           <Route path="/profile" element={<Profile />} />
-          <Route path="/admin" element={<RoleRoute roles={['admin']} />}>
+          <Route path="/admin" element={<RoleRoute roles={['admin', 'support']} />}>
             <Route index element={<AdminDashboard />} />
             <Route path="courses" element={<AdminCourses />} />
             <Route path="homepage" element={<AdminHomepage />} />
@@ -170,8 +173,12 @@ function AppRoutes() {
             <Route path="payments" element={<FinanceDashboard role="admin" />} />
             <Route path="payroll" element={<PayrollDashboard role="admin" />} />
             <Route path="users" element={<UserManagement />} />
+            <Route path="support" element={<SupportInbox />} />
             <Route path="logs" element={<SystemLogs />} />
             <Route path="settings" element={<AdminSettings />} />
+          </Route>
+          <Route path="/support" element={<RoleRoute roles={['support']} />}>
+            <Route index element={<Navigate to="/admin/support" replace />} />
           </Route>
           <Route path="/tutor" element={<RoleRoute roles={['tutor']} />}>
             <Route index element={<TutorDashboard />} />

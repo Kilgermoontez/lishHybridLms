@@ -33,7 +33,7 @@ Lish Learning Hub is a React client and Express/PostgreSQL API for course discov
    npm run create-admin -- "LMS Administrator" admin@example.com
    ```
 
-There is no public account registration. Administrators can create accounts for any role from the People page; new student accounts are also created when course applications are accepted.
+There is no public account registration. From the People page, administrators can create departments and assign them to members; courses can be assigned a department on the Courses page. Existing department names are imported on server startup. To add a member, the administrator confirms the account details with a code sent to their own email. The member receives the temporary password by email and must change it after signing in. Temporary passwords sent by email may remain in mailboxes, so use unique passwords and change them promptly. To grant administrator access, create the account first and use the separate authorized promotion process. New student accounts are also created when course applications are accepted.
 
 ## Client setup
 

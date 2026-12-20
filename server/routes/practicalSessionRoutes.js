@@ -2,8 +2,8 @@ const express = require('express');
 const { pool, query } = require('../config/db');
 const { authenticateToken } = require('../middlewares/authMiddleware');
 const { courseAccess, uuid } = require('../middlewares/courseAccess');
-const mailer = require('../config/mailer');
 const logger = require('../config/logger');
+const jobQueue = require('../services/jobQueue');
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -86,9 +86,15 @@ async function notifyEnrolled(courseId, title, startsAt, location, audience, gro
      WHERE e.course_id = $1 AND e.status IN ('active', 'completed') AND u.is_active`,
     [courseId]
   );
-  for (const student of result.rows) {
-    await mailer.sendPracticalScheduled(student, student.course_title, title, startsAt, location, audience, groups);
-  }
+  if (result.rowCount) await jobQueue.enqueue('email', {
+    template: 'practical_sessions',
+    students: result.rows,
+    title,
+    startsAt,
+    location,
+    audience,
+    groups,
+  });
 }
 
 router.post('/:courseId/:sessionId/group', async (req, res) => {

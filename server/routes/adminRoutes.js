@@ -5,16 +5,18 @@ const courseController = require('../controllers/admin/courseController');
 const applicationController = require('../controllers/admin/applicationController');
 const settingsController = require('../controllers/admin/settingsController');
 const homepage = require('../controllers/homeContentController');
+const supportController = require('../controllers/admin/supportController');
 const financeController = require('../controllers/accountant/financeController');
 const financePlanning = require('../controllers/accountant/financePlanningController');
 const { authenticateToken } = require('../middlewares/authMiddleware');
 const { requireRole, requireAdminPermission, requireSuperAdmin } = require('../middlewares/rbacMiddleware');
+const { authLimiter } = require('../middlewares/authLimiter');
 
 // Import multer upload middleware
 const upload = require('../middlewares/upload');
 
 const router = express.Router();
-router.use(authenticateToken, requireRole(['admin']));
+router.use(authenticateToken, requireRole(['admin', 'support']));
 router.get('/payment-reports', requireAdminPermission('payments'), financeController.reports);
 router.get('/payments', requireAdminPermission('payments'), financeController.listPayments);
 router.patch('/payments/:paymentId', requireAdminPermission('payments'), financeController.updatePayment);
@@ -25,8 +27,16 @@ router.patch('/spending-requests/:requestId', requireAdminPermission('payroll'),
 router.post('/payroll/:payrollId/approve', requireAdminPermission('payroll'), financePlanning.approvePayroll);
 router.get('/payroll/document/:month', requireAdminPermission('payroll'), financePlanning.payrollDocument);
 router.get('/metrics', controller.getMetrics);
+router.get('/departments', controller.listDepartments);
+router.post('/departments', requireAdminPermission('users'), controller.createDepartment);
+router.delete('/departments/:departmentId', requireAdminPermission('users'), controller.deleteDepartment);
+router.get('/support/conversations', requireAdminPermission('support'), supportController.listConversations);
+router.get('/support/conversations/:conversationId', requireAdminPermission('support'), supportController.getConversation);
+router.post('/support/conversations/:conversationId/replies', requireAdminPermission('support'), supportController.reply);
+router.post('/support/conversations/:conversationId/close', requireAdminPermission('support'), supportController.closeConversation);
 router.get('/users', requireAdminPermission('users'), controller.listUsers);
-router.post('/users', requireAdminPermission('users'), controller.createUser);
+router.post('/users/authorization', requireAdminPermission('users'), authLimiter, controller.requestUserAuthorization);
+router.post('/users', requireAdminPermission('users'), authLimiter, controller.createUser);
 router.post('/users/:userId/admin-authorization', requireSuperAdmin, controller.requestAdminAuthorization);
 router.patch('/users/:userId/role', requireSuperAdmin, controller.updateUserRole);
 router.patch('/users/:userId/permissions', requireSuperAdmin, controller.updateAdminPermissions);

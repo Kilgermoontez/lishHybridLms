@@ -54,9 +54,9 @@ export function PublicHeader() {
   const results = search.trim()
     ? searchContent.filter(item => `${item.title} ${item.detail}`.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 8)
     : [];
-  return <><header className="public-header">
+  return <><header className={`public-header${open ? ' public-header-menu-open' : ''}`}>
     <button className={`public-menu-toggle${open ? ' public-menu-toggle-open' : ''}`} type="button" aria-label={open ? 'Close navigation' : 'Open navigation'}
-      aria-expanded={open} aria-controls="public-navigation" onClick={() => setOpen(value => !value)}>
+      aria-expanded={open} aria-controls="public-navigation" onClick={() => { setOpen(value => !value); setSearchOpen(false); }}>
       {open ? <b aria-hidden="true">×</b> : <><span /><span /><span /></>}
     </button>
     <Link className="public-brand" to="/" onClick={() => setOpen(false)}>

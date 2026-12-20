@@ -1,4 +1,5 @@
 const CourseModel = require('../../models/CourseModel');
+const DepartmentModel = require('../../models/DepartmentModel');
 const mpesa = require('../../config/mpesa');
 const { validateCourse } = require('../../validation/course');
 
@@ -37,6 +38,11 @@ async function createCourse(req, res) {
   // 3. Now run validation
   const errors = validateCourse(body);
   if (errors.length) return res.status(400).json({ error: errors[0], details: errors });
+  if (body.department?.trim()) {
+    const department = await DepartmentModel.findByName(body.department.trim());
+    if (!department) return res.status(400).json({ error: 'Choose an existing department.' });
+    body.department = department.name;
+  }
   
   const course = await CourseModel.create(req.user.id, {
     ...body,
@@ -76,6 +82,11 @@ async function updateCourse(req, res) {
   // 3. Now run validation
   const errors = validateCourse(body, true);
   if (errors.length) return res.status(400).json({ error: errors[0], details: errors });
+  if (body.department?.trim()) {
+    const department = await DepartmentModel.findByName(body.department.trim());
+    if (!department) return res.status(400).json({ error: 'Choose an existing department.' });
+    body.department = department.name;
+  }
   
   const course = await CourseModel.updateWithFees(req.params.courseId, null, body);
   if (!course) return res.status(404).json({ error: 'Course not found.' });

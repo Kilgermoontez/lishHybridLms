@@ -46,7 +46,7 @@ test('only administrators can create accounts and students cannot bypass accepta
   assert.equal((await post('/student/courses/11111111-1111-4111-8111-111111111111/enroll', {}, 'student-id')).status, 404);
   assert.equal(created.length, 0);
   for (const role of ['admin', 'tutor', 'student', 'accountant']) {
-    assert.equal((await post('/admin/users', body(role), 'admin-id')).status, 201);
+    assert.equal((await post('/admin/users', body(role), 'admin-id')).status, 400);
   }
-  assert.deepEqual(created.map(user => user.role), ['admin', 'tutor', 'student', 'accountant']);
+  assert.equal(created.length, 0);
 });

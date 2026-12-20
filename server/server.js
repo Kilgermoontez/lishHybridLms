@@ -87,13 +87,20 @@ async function start() {
   const { processPending } = require('./services/streamNotifications');
   const courseCompletion = require('./services/courseCompletion');
   const assignmentRetention = require('./services/assignmentRetention');
+  const jobQueue = require('./services/jobQueue');
+  require('./services/emailJobs');
+  const supportChatRetention = require('./models/SupportChatModel');
   await courseCompletion.completeElapsed();
   await assignmentRetention.deleteExpired();
+  await supportChatRetention.cleanupExpired();
+  const supportEvents = require('./services/supportEvents');
+  supportEvents.start();
   await cleanupIdentityDocuments();
   await cleanupRecordings().catch(error => logger.error('recording_cleanup_failed', { error: error.message }));
   const cleanupTimer = setInterval(() => {
     cleanupIdentityDocuments().catch(error => logger.error('identity_document_cleanup_failed', { error: error.message }));
     cleanupRecordings().catch(error => logger.error('recording_cleanup_failed', { error: error.message }));
+    supportChatRetention.cleanupExpired().catch(error => logger.error('support_chat_cleanup_failed', { error: error.message }));
   }, 60 * 1000);
   const completionTimer = setInterval(() => {
     courseCompletion.completeElapsed().catch(error => logger.error('course_completion_failed', { error: error.message }));
@@ -109,13 +116,31 @@ async function start() {
   };
   sendNotifications();
   const notificationTimer = setInterval(sendNotifications, 30000);
+  let processingJobs = false;
+  let jobTicks = 0;
+  const processJobs = async () => {
+    if (processingJobs) return;
+    processingJobs = true;
+    try {
+      if (jobTicks++ % 30 === 0) await jobQueue.recoverStale();
+      while (await jobQueue.processNext()) {}
+    } catch (error) {
+      logger.error('job_queue_failed', { error: error.message });
+    } finally {
+      processingJobs = false;
+    }
+  };
+  processJobs();
+  const jobTimer = setInterval(processJobs, 1000);
   const server = app.listen(port, () => logger.info('server_started', { port }));
 
-  const shutdown = signal => {
+  const shutdown = async signal => {
     logger.info('server_shutdown', { signal });
     clearInterval(cleanupTimer);
     clearInterval(notificationTimer);
+    clearInterval(jobTimer);
     clearInterval(completionTimer);
+    await supportEvents.stop();
     server.close(async () => {
       await pool.end();
       process.exit(0);

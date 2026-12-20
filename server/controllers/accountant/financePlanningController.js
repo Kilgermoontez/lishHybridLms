@@ -1,6 +1,5 @@
 const { query } = require('../../config/db');
-const mailer = require('../../config/mailer');
-const logger = require('../../config/logger');
+const jobQueue = require('../../services/jobQueue');
 
 async function availableFunds() {
   const result = await query(`
@@ -53,8 +52,11 @@ async function planPayroll(req, res) {
     [tutorId, month, amount, req.user.id, employmentType, employmentType === 'contract' ? contractEndDate : null, payDay, staffRole]
   );
   if (!result.rowCount) return res.status(409).json({ error: 'Paid payroll cannot be changed.' });
-  mailer.sendPayrollPlanned(tutor.rows[0], result.rows[0])
-    .catch(error => logger.error('payroll_email_failed', { payrollId: result.rows[0].id, error: error.message }));
+  await jobQueue.enqueue('email', {
+    template: 'payroll_planned',
+    tutor: tutor.rows[0],
+    payroll: result.rows[0],
+  });
   return res.status(201).json({ payroll: result.rows[0], available });
 }
 

@@ -22,7 +22,7 @@ async function authenticateToken(req, res, next) {
   if (!user) return res.status(401).json({ error: 'Your account no longer exists.' });
   if (!user.is_active) return res.status(403).json({ error: 'Your account is suspended. Contact an administrator.' });
   req.user = {
-    id: user.id, role: user.role, email: user.email,
+    id: user.id, role: user.role, email: user.email, fullName: user.full_name,
     is_super_admin: user.is_super_admin,
     admin_permissions: user.admin_permissions,
   };

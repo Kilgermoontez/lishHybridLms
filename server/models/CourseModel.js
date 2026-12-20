@@ -1,4 +1,5 @@
 const { query, pool } = require('../config/db');
+const cache = require('../services/memoryCache');
 
 const courseColumns = `
   c.id, c.tutor_id, u.full_name AS tutor_name, c.title, c.description,
@@ -59,6 +60,7 @@ async function create(tutorId, data) {
       data.status === 'published' ? 'published' : 'draft', data.image_url || null,
       data.adminCreated ? 'approved' : 'pending']
   );
+  cache.clear('public:courses');
   return result.rows[0];
 }
 
@@ -130,6 +132,7 @@ async function approve(id, version) {
      WHERE id = $1 AND review_status = 'pending' AND status = 'draft' AND review_version = $2
      RETURNING id, review_status, review_version, status`, [id, version]
   );
+  if (result.rows[0]) cache.clear('public:courses');
   return result.rows[0] || null;
 }
 
@@ -176,6 +179,7 @@ async function updateWithFees(id, tutorId, data) {
     const execute = (sql, params) => client.query(sql, params);
     const updated = tutorId ? await update(id, tutorId, data, execute) : await updateAny(id, data, execute);
     await client.query('COMMIT');
+    cache.clear('public:courses');
     return updated;
   } catch (error) {
     await client.query('ROLLBACK');
@@ -187,11 +191,13 @@ async function updateWithFees(id, tutorId, data) {
 
 async function remove(id, tutorId) {
   const result = await query('DELETE FROM courses WHERE id = $1 AND tutor_id = $2 RETURNING id', [id, tutorId]);
+  if (result.rowCount) cache.clear('public:courses');
   return result.rowCount > 0;
 }
 
 async function removeAny(id) {
   const result = await query('DELETE FROM courses WHERE id = $1 RETURNING id', [id]);
+  if (result.rowCount) cache.clear('public:courses');
   return result.rowCount > 0;
 }
 
@@ -203,6 +209,7 @@ async function assignTutor(id, tutorId) {
      WHERE id = $1 RETURNING id, tutor_id`,
     [id, tutorId]
   );
+  if (result.rows[0]) cache.clear('public:courses');
   return result.rows[0] || null;
 }
 
@@ -213,7 +220,10 @@ async function setPaymentEnabled(id, enabled) {
      RETURNING id, price, payment_enabled`,
     [id, enabled]
   );
-  if (result.rowCount) return { course: result.rows[0] };
+  if (result.rowCount) {
+    cache.clear('public:courses');
+    return { course: result.rows[0] };
+  }
   const exists = await query('SELECT 1 FROM courses WHERE id = $1', [id]);
   return { course: null, freeCourse: exists.rowCount > 0 };
 }

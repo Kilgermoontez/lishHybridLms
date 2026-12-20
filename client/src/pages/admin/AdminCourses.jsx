@@ -30,6 +30,7 @@ const emptyForm = {
 export default function AdminCourses() {
   const [courses, setCourses] = useState([]);
   const [tutors, setTutors] = useState([]);
+  const [departments, setDepartments] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState('');
   const [error, setError] = useState('');
@@ -50,10 +51,11 @@ export default function AdminCourses() {
   }, []);
 
   useEffect(() => {
-    Promise.all([api('/admin/courses'), api('/admin/users')])
-      .then(([courseResult, userResult]) => {
+    Promise.all([api('/admin/courses'), api('/admin/users'), api('/admin/departments')])
+      .then(([courseResult, userResult, departmentResult]) => {
         setCourses(courseResult.courses);
         setTutors(userResult.users.filter(user => user.role === 'tutor' && user.is_active));
+        setDepartments(departmentResult.departments);
       })
       .catch(requestError => setError(requestError.message));
   }, []);
@@ -244,7 +246,11 @@ export default function AdminCourses() {
             <label>Price (KES)<input type="number" min="0" step="1" value={form.price} onChange={event => setForm({ ...form, price: event.target.value })} required /><span className="field-note">Changes update unpaid student fees; paid fees stay unchanged. Pending M-Pesa requests must be resolved first.</span></label>
             <label>Publication status<select value={form.status} onChange={event => setForm({ ...form, status: event.target.value })}><option value="draft">Save as draft</option><option value="published" disabled={courses.find(course => course.id === editingId)?.review_status === 'pending'}>Publish now</option></select></label>
             <label>Learning format<select value={form.deliveryMode} onChange={event => setForm({ ...form, deliveryMode: event.target.value })}><option value="online">Online only</option><option value="hybrid">Hybrid campus + online</option></select></label>
-            <label>Department<input value={form.department} maxLength="120" onChange={event => setForm({ ...form, department: event.target.value })} placeholder="e.g. Business" /></label>
+            <label>Department<select value={form.department} onChange={event => setForm({ ...form, department: event.target.value })}>
+              <option value="">No department</option>
+              {form.department && !departments.some(department => department.name === form.department) && <option value={form.department}>{form.department}</option>}
+              {departments.map(department => <option key={department.id} value={department.name}>{department.name}</option>)}
+            </select></label>
             <label>Upload Course Image
               <input 
                 type="file" 

@@ -43,11 +43,11 @@ export default function AllCoursesPage() {
           const rawImage = course.image_url || course.imageUrl;
           const imageUrl = rawImage ? (rawImage.startsWith('http') ? rawImage : `${BACKEND_URL}${rawImage}`) : null;
           return <article className={`public-course-card public-course-tone-${index % 3}`} key={course.id}>
-            <div className="public-course-art" style={{ padding: imageUrl ? '0' : undefined }}>
+            <Link className="public-course-art" to={`/apply/${course.id}`} aria-label={`Apply for ${course.title}`} style={{ padding: imageUrl ? '0' : undefined }}>
               {imageUrl
                 ? <img src={imageUrl} alt={course.title} />
                 : <><span>{course.category?.slice(0, 1).toUpperCase() || 'L'}</span><i>LISH LEARNING HUB</i></>}
-            </div>
+            </Link>
             <div className="public-course-body">
               <div className="public-course-tags"><span>{course.category}</span><span>{course.level || 'Beginner'}</span></div>
               <h3>{course.title}</h3>

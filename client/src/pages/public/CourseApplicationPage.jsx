@@ -106,7 +106,7 @@ export default function CourseApplicationPage() {
     <div className="public-site">
       <PublicHeader />
 
-      <main style={{ padding: '60px 20px', maxWidth: '800px', margin: '0 auto' }}>
+      <main className="course-application-page">
         <div className="public-apply-copy" style={{ marginBottom: '30px' }}>
           <span className="public-kicker">APPLICATION FORM</span>
           <h2>Apply for {course ? course.title : 'Course'}</h2>

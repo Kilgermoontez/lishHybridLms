@@ -1,7 +1,6 @@
 const ApplicationModel = require('../../models/ApplicationModel');
-const nodemailer = require('nodemailer');
-const logger = require('../../config/logger');
 const { acceptApplication } = require('../../services/admissions');
+const jobQueue = require('../../services/jobQueue');
 
 const applicationStatuses = new Set(['pending', 'reviewed', 'accepted', 'declined']);
 
@@ -58,29 +57,13 @@ async function updateApplicationStatus(req, res) {
   let emailMessage = 'Status updated (no email sent for pending)';
 
   if (status !== 'pending' && application.email) {
-    try {
-      const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: Number(process.env.SMTP_PORT || 587),
-        secure: process.env.SMTP_SECURE === 'true',
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASSWORD,
-        },
-      });
-
-      await transporter.sendMail({
-        from: `"Lish Learning Hub" <${process.env.SMTP_USER}>`,
-        to: application.email,
-        subject: subject,
-        text: message,
-      });
-
-      emailMessage = `Status updated and email sent to ${application.email}`;
-    } catch (error) {
-      logger.error('application_status_email_failed', { applicationId: targetId, error: error.message });
-      return res.status(502).json({ error: 'The application was updated, but the notification email could not be sent. Retry the status update or contact the applicant.' });
-    }
+    await jobQueue.enqueue('email', {
+      template: 'notification',
+      recipient: application.email,
+      subject,
+      message,
+    });
+    emailMessage = `Status updated and email queued for ${application.email}`;
   }
 
   return res.json({ application, message: emailMessage });

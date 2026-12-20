@@ -3,13 +3,16 @@ const logger = require('../config/logger');
 const ApplicationModel = require('../models/ApplicationModel');
 const CourseModel = require('../models/CourseModel');
 const mailer = require('../config/mailer');
+const cache = require('../services/memoryCache');
+const jobQueue = require('../services/jobQueue');
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const educationLevels = new Set(['secondary', 'certificate', 'diploma', 'degree', 'postgraduate', 'other']);
 const text = (value, max = 160) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
 async function listCourses(_req, res) {
-  const courses = await CourseModel.listPublished();
+  const courses = await cache.get('public:courses', 60_000, () => CourseModel.listPublished());
+  res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
   return res.json({ courses: courses.map(course => ({
     ...course,
     modules: Array.isArray(course.modules) ? course.modules.filter(module => module && typeof module.title === 'string').map(module => ({
@@ -91,22 +94,14 @@ async function applyToCourse(req, res) {
     return res.status(409).json({ error: 'An application with this email has already been submitted for this course.' });
   }
 
-  try {
-    await mailer.sendApplicationConfirmation(application, courseResult.rows[0]);
-    await ApplicationModel.markEmailSent(application.id);
-  } catch (error) {
-    logger.error('application_confirmation_email_failed', {
-      applicationId: application.id,
-      error: error.message,
-    });
-    const status = error.status || 502;
-    return res.status(status).json({
-      error: 'Your application was received, but we could not send the confirmation email. Please try again or contact Lish Learning Hub.',
-    });
-  }
+  await jobQueue.enqueue('email', {
+    template: 'application_confirmation',
+    application,
+    course: courseResult.rows[0],
+  });
 
   return res.status(created ? 201 : 200).json({
-    message: 'Your application was received successfully. A confirmation email has been sent to you.',
+    message: 'Your application was received successfully. Your confirmation email has been queued.',
   });
 }
 

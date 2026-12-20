@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api, formatKes } from '../../lib/api';
 import { Notice } from '../../components/shared/Ui';
 import { PublicFooter, PublicHeader } from '../../components/PublicShell';
@@ -9,12 +9,17 @@ import { formatDate } from '../../lib/api';
 const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/api$/, '') || 'http://localhost:5001';
 
 export default function HomePage() {
+  const { hash, key } = useLocation();
   const [courses, setCourses] = useState([]);
   const [homepage, setHomepage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const homepageImage = url => url?.startsWith('/uploads/') ? `${BACKEND_URL}${url}` : url;
+
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, key]);
 
   useEffect(() => {
     Promise.all([api('/public/courses'), api('/public/homepage')])
@@ -37,7 +42,7 @@ export default function HomePage() {
             <span className="public-kicker"><i /> LEARN WITH PURPOSE</span>
             <h1>Build skills.<br /><span>Open new doors.</span></h1>
             <p>Practical, supportive learning to help you take the next step in your career and community.</p>
-            <a className="button button-primary public-hero-button" href="#courses">Explore our courses <span>↓</span></a>
+            <Link className="button button-primary public-hero-button" to="/courses">Explore our courses <span>→</span></Link>
             <div className="public-trust"><span>✓</span> Learn at your pace <span>✓</span> Get real support</div>
           </div>
           <div className="public-hero-art" aria-hidden="true">
@@ -92,7 +97,7 @@ export default function HomePage() {
 
                 return (
                   <article className={`public-course-card public-course-tone-${index % 3}`} key={course.id}>
-                    <div className="public-course-art" style={{ padding: imageSrc ? '0' : undefined, overflow: 'hidden' }}>
+                    <Link className="public-course-art" to={`/apply/${course.id}`} aria-label={`Apply for ${course.title}`} style={{ padding: imageSrc ? '0' : undefined, overflow: 'hidden' }}>
                       {imageSrc ? (
                         <img src={imageSrc} alt={course.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       ) : (
@@ -101,7 +106,7 @@ export default function HomePage() {
                           <i>LISH LEARNING HUB</i>
                         </>
                       )}
-                    </div>
+                    </Link>
                     <div className="public-course-body">
                       <div className="public-course-tags"><span>{course.category}</span><span>{course.level || 'Beginner'}</span></div>
                       <h3>{course.title}</h3>
